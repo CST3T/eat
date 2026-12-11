@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>选择困难症 · 餐饮决策助手</title>
+<style>
+  :root {
+    --bg: #f5f3ef;
+    --card: #ffffff;
+    --ink: #2b2b2b;
+    --sub: #777;
+    --accent: #c75b3f;
+    --accent2: #2f7d6e;
+    --line: #e6e1d8;
+    --gold: #b8860b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--ink);
+    line-height: 1.6;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 28px 18px 60px; }
+  header { text-align: center; margin-bottom: 26px; }
+  header h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: 1px; }
+  header p { color: var(--sub); margin: 0; font-size: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 20px 22px; margin-bottom: 18px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.04);
+  }
+  .card h2 { font-size: 17px; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+  .badge { font-size: 11px; background: #f0e9dd; color: var(--gold); padding: 2px 8px; border-radius: 20px; font-weight: normal; }
+  label.field { display: block; margin-bottom: 14px; font-size: 14px; }
+  label.field > span { display: block; font-weight: 600; margin-bottom: 6px; }
+  input[type=text], input[type=date], textarea, select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 8px; font-size: 14px; font-family: inherit;
+    background: #fcfbfa; color: var(--ink);
+  }
+  textarea { resize: vertical; min-height: 130px; line-height: 1.7; }
+  .hint { font-size: 12px; color: var(--sub); margin-top: 5px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px){ .grid { grid-template-columns: 1fr; } }
+  .row-inline { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .row-inline > * { flex: 1; min-width: 160px; }
+  button {
+    cursor: pointer; border: none; border-radius: 9px; font-family: inherit;
+    font-size: 15px; font-weight: 600; padding: 12px 20px; transition: .15s;
+  }
+  .btn-main { background: var(--accent); color: #fff; width: 100%; font-size: 16px; padding: 14px; }
+  .btn-main:hover { background: #ab4a32; }
+  .btn-main:disabled { background: #ccc; cursor: not-allowed; }
+  .btn-ghost { background: #eee9e0; color: var(--ink); font-size: 13px; padding: 8px 14px; }
+  .btn-ghost:hover { background: #e0d8c9; }
+  details summary { cursor: pointer; font-size: 14px; color: var(--accent2); font-weight: 600; }
+  details[open] summary { margin-bottom: 12px; }
+  .result-item {
+    border: 1px solid var(--line); border-left: 5px solid var(--line);
+    border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; background: #fcfbfa;
+  }
+  .result-item.top { border-left-color: var(--gold); background: #fffdf5; box-shadow: 0 4px 14px rgba(184,134,11,.12); }
+  .ai-verdict {
+    background: linear-gradient(135deg,#fff8e6,#fff2d6); border:1px solid #e8c877;
+    border-radius:12px; padding:16px 18px; margin-bottom:16px;
+  }
+  .ai-verdict .decide { font-size:15px; color:#8a6500; font-weight:600; }
+  .ai-verdict .picked { font-size:24px; font-weight:800; color:var(--accent); margin:6px 0; }
+  .ai-verdict .why { font-size:14px; color:#5a4a26; }
+  .result-item .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .result-item .name { font-size: 17px; font-weight: 700; }
+  .result-item .score { font-size: 14px; color: var(--accent); font-weight: 700; }
+  .result-item .reason { font-size: 14px; margin: 8px 0 4px; }
+  .result-item .warn { font-size: 13px; color: #b35a3f; }
+  .stars { color: var(--gold); letter-spacing: 2px; }
+  .empty { color: var(--sub); text-align: center; padding: 30px 0; font-size: 14px; }
+  .footer { text-align: center; color: var(--sub); font-size: 12px; margin-top: 24px; }
+  .tag { display:inline-block; background:#eef3f1; color:var(--accent2); font-size:12px; padding:2px 8px; border-radius:6px; margin:2px 4px 2px 0; }
+  .tag.warn-tag { background:#f9ece7; color:#b35a3f; }
+  .hidden { display:none; }
+  .toast { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); background:#333; color:#fff; padding:10px 20px; border-radius:8px; font-size:14px; opacity:0; pointer-events:none; transition:.25s; z-index:99; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🍚 选择困难症 · 餐饮决策助手</h1>
+    <p>黄道吉日 × 多人喜好 × 当日天气 × 心情 —— 帮你一键定下吃什么</p>
+  </header>
+
+  <!-- 名单 -->
+  <div class="card">
+    <h2>1️⃣ 餐饮候选名单 <span class="badge">必填</span></h2>
+    <label class="field">
+      <span>候选餐厅 / 菜品（每行一个）</span>
+      <textarea id="list" placeholder="火锅
+日料
+麻辣烫
+粤菜
+轻食沙拉"></textarea>
+      <div class="hint">只写名字也行；加上标签更有利于判断，例如：火锅[辣,聚餐]、轻食[清淡,减脂]</div>
+    </label>
+    <label class="field">
+      <span>多人喜好（每行一人：姓名 - 喜好/忌口）</span>
+      <textarea id="people" placeholder="张三 - 爱吃辣、不吃香菜
+李四 - 清淡、素食
+王五 - 什么都行"></textarea>
+      <div class="hint">程序会统计喜好匹配度，尽量照顾所有人的偏好与忌口</div>
+    </label>
+  </div>
+
+  <!-- 日期与黄历 -->
+  <div class="card">
+    <h2>2️⃣ 日期与黄历 <span class="badge">内置简化规则</span></h2>
+    <div class="row-inline">
+      <label class="field" style="margin-bottom:0;">
+        <span>就餐日期</span>
+        <input type="date" id="date">
+      </label>
+      <label class="field" style="margin-bottom:0;">
+        <span>本日主题（可选）</span>
+        <select id="occasion">
+          <option value="日常">日常吃饭</option>
+          <option value="庆祝">庆祝/过节</option>
+          <option value="聚会">朋友聚会</option>
+          <option value="商务">商务宴请</option>
+          <option value="独食">一个人吃</option>
+        </select>
+      </label>
+    </div>
+    <div id="huangliBox" class="hint" style="margin-top:12px; padding:10px; background:#fbf7ee; border-radius:8px;"></div>
+  </div>
+
+  <!-- 天气与心情 -->
+  <div class="card">
+    <h2>3️⃣ 天气与心情</h2>
+    <div class="grid">
+      <label class="field">
+        <span>当日天气</span>
+        <select id="weather">
+          <option value="晴">☀️ 晴</option>
+          <option value="多云">⛅ 多云</option>
+          <option value="阴">☁️ 阴</option>
+          <option value="小雨">🌧️ 小雨</option>
+          <option value="大雨">🌧️ 大雨</option>
+          <option value="雪">❄️ 下雪</option>
+          <option value="降温">🌬️ 降温</option>
+          <option value="闷热">🥵 闷热</option>
+          <option value="大风">💨 大风</option>
+        </select>
+        <input type="text" id="weatherExtra" placeholder="补充描述（可选）" style="margin-top:8px;">
+      </label>
+      <label class="field">
+        <span>人物心情</span>
+        <select id="mood">
+          <option value="开心">😄 开心</option>
+          <option value="一般">😐 一般/平静</option>
+          <option value="疲惫">😮‍💨 疲惫</option>
+          <option value="emo">😔 emo/低落</option>
+          <option value="庆祝">🎉 想庆祝</option>
+          <option value="加班">💼 加班赶工</option>
+          <option value="馋嘴">🤤 就想吃好的</option>
+          <option value="健康">🥗 想吃清淡健康</option>
+        </select>
+        <input type="text" id="moodExtra" placeholder="补充描述（可选）" style="margin-top:8px;">
+      </label>
+    </div>
+    <div class="grid" style="margin-top:16px;">
+      <label class="field">
+        <span>预算（人均）</span>
+        <select id="budget">
+          <option value="不限">不限</option>
+          <option value="省钱">省钱（20元内）</option>
+          <option value="实惠">实惠（20-50元）</option>
+          <option value="适中">适中（50-100元）</option>
+          <option value="宽松">宽松（100-200元）</option>
+          <option value="奢华">奢华（不限价）</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>距离 / 时间</span>
+        <select id="distance">
+          <option value="不限">不限</option>
+          <option value="很近">很近（步行可达）</option>
+          <option value="近">近（10分钟内）</option>
+          <option value="一般">一般（20分钟内）</option>
+          <option value="远">远（愿意开车前往）</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <!-- AI 可选 -->
+  <div class="card">
+    <h2>4️⃣ AI 润色 <span class="badge">可选</span></h2>
+    <details id="aiDetails">
+      <summary>展开配置 AI 接口（不填则纯本地规则推荐）</summary>
+      <label class="field" style="margin-top:12px;">
+        <span>接口地址（已预填 DeepSeek 官方地址，无需改动）</span>
+        <input type="text" id="apiUrl" value="https://api.deepseek.com/v1/chat/completions" placeholder="https://api.deepseek.com/v1/chat/completions">
+      </label>
+      <label class="field">
+        <span>API Key（已内置，使用者无需改动）</span>
+        <div class="row-inline" style="flex-wrap:nowrap;">
+          <input type="password" id="apiKey" value="sk-80c3584b36344765996cfdbbb768affb" placeholder="sk-..." autocomplete="off">
+          <button class="btn-ghost" id="toggleKeyBtn" style="flex:0 0 auto;min-width:56px;">👁 显示</button>
+        </div>
+      </label>
+      <label class="field">
+        <span>模型名</span>
+        <input type="text" id="apiModel" value="deepseek-chat" placeholder="deepseek-chat">
+      </label>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">
+        <button class="btn-ghost" id="testApiBtn">🔌 测试连接</button>
+        <span id="apiTestStatus" class="hint" style="align-self:center;"></span>
+      </div>
+      <div class="hint" style="margin-top:10px;">
+        本页面已内置 DeepSeek 接口地址和 Key，使用者直接填名单 → 点「🎯 帮我选！」即可，无需任何配置。
+        AI 调用失败时会自动回退到本地规则结果，不影响选餐。首次使用可点「🔌 测试连接」验证。
+      </div>
+    </details>
+  </div>
+
+  <button class="btn-main" id="runBtn">🎯 帮我选！</button>
+
+  <!-- 结果 -->
+  <div class="card hidden" id="resultCard">
+    <h2>🏆 推荐结果</h2>
+    <div id="resultList"></div>
+    <div id="aiSummary" class="hint" style="margin-top:10px;"></div>
+    <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+      <button class="btn-ghost" id="againBtn">🔄 再选一次</button>
+      <button class="btn-ghost" id="clearHistoryBtn">🗑️ 清空历史</button>
+    </div>
+  </div>
+
+  <!-- 历史 -->
+  <div class="card">
+    <h2>📜 历史记录 <span class="badge">本地保存</span></h2>
+    <div id="history"></div>
+  </div>
+
+  <div class="footer">本工具所有数据仅保存在你的浏览器本地 · 黄历为简化模拟规则，仅供参考娱乐</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 工具函数 ----------
+  const $ = id => document.getElementById(id);
+  function toast(msg){
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'), 2200);
+  }
+  function todayStr(){
+    const d = new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  // 简单字符串哈希 -> 稳定伪随机（同一天结果一致）
+  function hash(str){
+    let h = 2166136261;
+    for (let i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h>>>0);
+  }
+
+  // ---------- 简化黄历规则 ----------
+  const GAN = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
+  const ZHI = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+  const SHENGXIAO = ['鼠','牛','虎','兔','龙','蛇','马','羊','猴','鸡','狗','猪'];
+  // 简化宜忌集合（按干支索引轮换）
+  const YI_POOL = [
+    ['出行','聚会','聚餐','开业','祈福'], ['祭祀','结婚','搬家','聚餐'],
+    ['开工','交易','聚餐','会友'], ['安床','聚餐','娱乐','出行'],
+    ['求财','聚餐','签约','聚会'], ['出行','聚餐','结婚','开业'],
+    ['祭祀','聚餐','祈福','会友'], ['搬家','聚餐','装修','聚会'],
+    ['聚餐','娱乐','出行','求财'], ['结婚','聚餐','开业','祈福'],
+    ['出行','聚餐','会友','安床'], ['聚餐','祭祀','求财','聚会']
+  ];
+  const JI_POOL = [
+    ['动土','安葬'], ['出行','搬家'], ['诉讼','装修'], ['开业','交易'],
+    ['结婚','安床'], ['动土','破土'], ['出行','祈福'], ['搬家','开业'],
+    ['安葬','动土'], ['交易','诉讼'], ['结婚','搬家'], ['装修','出行']
+  ];
+  function getHuangli(dateStr){
+    const [y,m,d] = dateStr.split('-').map(Number);
+    // 以 1900-01-31(甲辰日) 为基准的简化天数算法
+    const base = Date.UTC(1900,0,31);
+    const cur = Date.UTC(y,m-1,d);
+    const days = Math.floor((cur-base)/86400000);
+    const gzIdx = ((days % 60)+60)%60;
+    const gan = GAN[gzIdx%10], zhi = ZHI[gzIdx%12];
+    const sx = SHENGXIAO[gzIdx%12];
+    // 冲：地支相差6位
+    const chongZhi = ZHI[(gzIdx%12+6)%12];
+    const chongSx = SHENGXIAO[(gzIdx%12+6)%12];
+    const yi = YI_POOL[gzIdx%12];
+    const ji = JI_POOL[gzIdx%12];
+    // 简化吉凶：看天干（甲丙戊庚壬为阳=吉倾向）
+    const yang = ['甲','丙','戊','庚','壬'].includes(gan);
+    const level = yang ? '吉日' : (gzIdx%3===0?'平日':'一般');
+    return { gan, zhi, gz: gan+zhi, sx, chong: chongSx, yi, ji, level, days };
+  }
+
+  // ---------- 候选解析 ----------
+  function parseCandidate(line){
+    const raw = line.trim(); if (!raw) return null;
+    let tags = [];
+    const m1 = raw.match(/[\[【]([^\]】]+)[\]】]/);
+    let name = raw;
+    if (m1){ tags = m1[1].split(/[,，、\s]+/).filter(Boolean); name = raw.replace(m1[0],'').trim(); }
+    // 同时支持 "name - tag1,tag2"
+    const m2 = name.split(/\s+[-—]\s+/);
+    if (m2.length>1 && m2[1]) { tags = tags.concat(m2[1].split(/[,，、\s]+/)); name = m2[0].trim(); }
+    return { name, tags, raw };
+  }
+
+  // ---------- 打分引擎 ----------
+  // 高热量/暖身/辛辣类关键词
+  const WARM_WORDS = ['火锅','麻辣','烧烤','烤肉','串串','冒菜','香锅','炸','辣','拌饭','牛肉面','拉面','烩','炖','煲','锅'];
+  const COOL_WORDS = ['沙拉','轻食','凉','冷','寿司','刺身','冰','果','酸奶','粥','汤','蒸','清淡','素食','减脂','养生'];
+  const FESTIVE_WORDS = ['火锅','烧烤','烤肉','日料','海鲜','西餐','牛排','聚餐','大餐','自助','私房','会所','精致'];
+  const COMFORT_WORDS = ['粥','汤面','馄饨','面','家常','煲仔','砂锅','炖','热','奶茶','甜品','烘焙','Soup','粥'];
+  const QUICK_WORDS = ['快餐','便当','盖饭','面','汉堡','炸鸡','外卖','便利店','黄焖鸡','麻辣烫'];
+  const HEALTH_WORDS = ['沙拉','轻食','素食','减脂','养生','粗粮','蒸','煮','低卡','健身餐','蔬食'];
+  // 价格档次关键词（便宜 / 中等 / 贵）
+  const CHEAP_WORDS = ['快餐','便当','盖饭','面','麻辣烫','炸鸡','汉堡','沙县','兰州','黄焖鸡','米线','包子','粥','小吃','外卖','路边','食堂','实惠','经济','ytic'];
+  const MID_WORDS = ['火锅','日料','粤菜','湘菜','川菜','烧烤','烤肉','家常','私房','西餐','简餐','茶餐厅','创业','小馆','酒楼'];
+  const EXPENSIVE_WORDS = ['海鲜','牛排','私房','会所','精致','高端','星级','日料','omakase','法餐','铁板','鲍','翅','燕','奢华','宴请'];
+  // 距离远近关键词（候选标签里写 近/远 可精准控制）
+  const NEAR_WORDS = ['近','楼下','附近','步行','门口','小区','周边','旁边'];
+  const FAR_WORDS = ['远','开车','打车','市区','商圈','网红','周末专程','打卡'];
+
+  function hasAny(text, arr){ return arr.some(w => text.includes(w)); }
+
+  function scoreAll(cands, cfg){
+    const { weather, mood, occasion, huangli, people, budget, distance } = cfg;
+    const peopleText = people.map(p => p.text).join(' ');
+    const hateWords = extractHates(people);
+    const likeWords = extractLikes(people);
+
+    return cands.map(c => {
+      const t = (c.name + ' ' + c.tags.join(' ')).toLowerCase();
+      let score = 60; // 基准
+      let reasons = [], warns = [], parts = {};
+
+      // --- 维度1：多人喜好 ---
+      let likeHit = 0, hateHit = 0;
+      likeWords.forEach(w => { if (t.includes(w.toLowerCase())) likeHit++; });
+      hateWords.forEach(w => { if (t.includes(w.toLowerCase())) hateHit++; });
+      let pref = 0;
+      if (likeHit>0){ pref += Math.min(likeHit*4, 14); reasons.push(`符合 ${likeHit} 项喜好`); }
+      if (hateHit>0){ pref -= Math.min(hateHit*10, 30); warns.push(`触犯忌口：${hateWords.filter(w=>t.includes(w.toLowerCase())).slice(0,3).join('、')}`); }
+      // 标签里带"都行/随便"的人不扣分
+      if (/都行|随便|无所谓|均可/.test(peopleText)){ /* 中性 */ }
+      parts.喜好 = pref; score += pref;
+
+      // --- 维度2：天气 ---
+      let wScore = 0;
+      if (['降温','雪','大风','小雨','大雨'].includes(weather)){
+        if (hasAny(t, WARM_WORDS)){ wScore += 12; reasons.push('天冷，热乎暖身的正好'); }
+        if (hasAny(t, COOL_WORDS)){ wScore -= 6; warns.push('天气偏冷，冷食可能不合适'); }
+      } else if (weather==='闷热' || weather==='晴'){
+        if (hasAny(t, COOL_WORDS)){ wScore += 10; reasons.push('天气热，清爽解暑更舒服'); }
+        if (hasAny(t, WARM_WORDS)){ wScore -= 5; warns.push('天气偏热，重口热食可能燥热'); }
+      } else { // 阴/多云
+        if (hasAny(t, COMFORT_WORDS)){ wScore += 5; reasons.push('天气一般，来点舒心的'); }
+      }
+      parts.天气 = wScore; score += wScore;
+
+      // --- 维度3：心情 ---
+      let mScore = 0;
+      if (mood==='庆祝'){ if (hasAny(t,FESTIVE_WORDS)){ mScore+=14; reasons.push('配得上庆祝的好心情'); } }
+      else if (mood==='emo' || mood==='疲惫'){
+        if (hasAny(t,COMFORT_WORDS)){ mScore+=13; reasons.push('低落/疲惫，治愈系更合适'); }
+        if (hasAny(t,['辣','火锅'])){ mScore+=3; reasons.push('辣一把发泄情绪也不错'); }
+      }
+      else if (mood==='加班'){ if (hasAny(t,QUICK_WORDS)){ mScore+=12; reasons.push('赶时间，快速填饱肚子'); } }
+      else if (mood==='健康'){ if (hasAny(t,HEALTH_WORDS)){ mScore+=15; reasons.push('契合健康饮食的心情'); } else { mScore-=5; warns.push('与想吃清淡健康的心情不太符'); } }
+      else if (mood==='馋嘴'){ if (hasAny(t,FESTIVE_WORDS.concat(WARM_WORDS))){ mScore+=12; reasons.push('馋嘴就吃点痛快的'); } }
+      else if (mood==='开心'){ if (hasAny(t,FESTIVE_WORDS)){ mScore+=8; reasons.push('开心适合吃点好的'); } }
+      parts.心情 = mScore; score += mScore;
+
+      // --- 维度4：黄历吉日 ---
+      let hScore = 0;
+      const hl = huangli;
+      // 宜忌命中：火锅/聚餐/聚会/出行等对应"宜"里关键词
+      const activity = [];
+      if (hasAny(t,['火锅','聚餐','聚会','烧烤','大餐'])) activity.push('聚餐');
+      if (hasAny(t,['出行','日料','西餐','远'])) activity.push('出行');
+      if (hasAny(t,['开业','商务','宴请'])) activity.push('开业');
+      const yiHit = activity.filter(a => hl.yi.includes(a));
+      const jiHit = activity.filter(a => hl.ji.includes(a));
+      if (hl.level==='吉日'){ hScore += 6; reasons.push(`今日黄历${hl.gz}为吉日，宜${hl.yi.join('、')}`); }
+      if (yiHit.length){ hScore += 7; reasons.push(`符合今日宜「${yiHit.join('、')}」`); }
+      if (hl.level==='平日'){ hScore += 2; }
+      if (jiHit.length){ hScore -= 8; warns.push(`今日忌「${jiHit.join('、')}」，可换别的`); }
+      // 冲煞：若候选名字含当日冲生肖，轻微扣分
+      if (c.name.includes(hl.chong)){ hScore -= 4; warns.push(`与今日冲${hl.chong}略冲`); }
+      parts.黄历 = hScore; score += hScore;
+
+      // --- 维度5：场合 ---
+      let oScore = 0;
+      if (occasion==='庆祝' && hasAny(t,FESTIVE_WORDS)){ oScore+=8; reasons.push('适合庆祝场合'); }
+      if (occasion==='聚会' && hasAny(t,['火锅','烧烤','聚餐','串串','大餐','自助'])){ oScore+=7; reasons.push('适合多人聚会'); }
+      if (occasion==='商务' && hasAny(t,['私房','会所','精致','日料','西餐','宴','海鲜'])){ oScore+=7; reasons.push('商务宴请有面子'); }
+      if (occasion==='独食' && hasAny(t,['面','饭','便当','快餐','麻辣烫','粥'])){ oScore+=6; reasons.push('一人食刚好'); }
+      if (occasion==='日常'){ oScore+=2; }
+      parts.场合 = oScore; score += oScore;
+
+      // --- 维度6：预算 ---
+      let bScore = 0;
+      const isCheap = hasAny(t, CHEAP_WORDS), isExp = hasAny(t, EXPENSIVE_WORDS), isMid = hasAny(t, MID_WORDS);
+      if (budget==='省钱'){
+        if (isCheap){ bScore+=14; reasons.push('符合省钱预算'); }
+        if (isExp){ bScore-=14; warns.push('价格偏高，超出省钱预算'); }
+      } else if (budget==='实惠'){
+        if (isCheap||isMid){ bScore+=10; reasons.push('价位实惠合适'); }
+        if (isExp){ bScore-=10; warns.push('偏贵，超出实惠预算'); }
+      } else if (budget==='适中'){
+        if (isMid){ bScore+=8; reasons.push('价位适中'); }
+        else if (isCheap){ bScore+=3; reasons.push('价格友好'); }
+        else if (isExp){ bScore-=3; warns.push('略超适中预算'); }
+      } else if (budget==='宽松'){
+        if (isMid||isExp){ bScore+=8; reasons.push('对得上宽松预算，有好选择'); }
+      } else if (budget==='奢华'){
+        if (isExp){ bScore+=14; reasons.push('奢华预算，配得上高品质'); }
+        else if (isCheap){ bScore-=6; warns.push('奢华预算下略显普通'); }
+      }
+      parts.预算 = bScore; score += bScore;
+
+      // --- 维度7：距离/时间 ---
+      let dScore = 0;
+      const isNear = hasAny(t, NEAR_WORDS), isFar = hasAny(t, FAR_WORDS);
+      if (distance==='很近'||distance==='近'){
+        if (isNear){ dScore+=12; reasons.push('离得近，省时间'); }
+        else if (isFar){ dScore-=10; warns.push('距离较远，赶时间不方便'); }
+      } else if (distance==='一般'){
+        if (isFar){ dScore-=4; warns.push('距离偏远'); }
+      } else if (distance==='远'){
+        if (isFar){ dScore+=8; reasons.push('值得专程前往'); }
+        if (isNear){ dScore+=2; }
+      }
+      parts.距离 = dScore; score += dScore;
+
+      // 稳定性微调：同一天同一输入结果稳定（标签少者略优先，简洁明确）
+      if (c.tags.length===0) score += 0;
+
+      score = Math.max(0, Math.min(100, Math.round(score)));
+      return { ...c, score, reasons:[...new Set(reasons)], warns:[...new Set(warns)], parts };
+    }).sort((a,b)=>b.score-a.score);
+  }
+
+  function extractLikes(people){
+    const set = new Set();
+    people.forEach(p=>{
+      p.text.split(/[、,，\s]+/).forEach(seg=>{
+        const m = seg.match(/爱[吃]?|喜欢|偏好|爱吃/g);
+        // 简单处理：取 "- 后面"的片段中像 辣/清淡/素食/甜 等词
+        const likes = ['辣','清淡','素食','甜','酸','咸','鲜','海鲜','肉','蔬菜','米饭','面','火锅','日料','沙拉','少油','少盐','健康','减脂','都不','都行','随便'];
+        likes.forEach(w=>{ if (seg.includes(w) && !/不|忌|免|别|无/.test(seg)) set.add(w); });
+      });
+    });
+    return [...set];
+  }
+  function extractHates(people){
+    const set = new Set();
+    const common = ['香菜','辣','麻','油','腻','海鲜','花生','葱','蒜','韭菜','牛肉','羊肉','内脏','苦','甜','咸','冷','生','酒'];
+    people.forEach(p=>{
+      const t = p.text;
+      common.forEach(w=>{
+        // 出现"不吃/忌/不要/别/免/过敏/受不了" + 词
+        const re = new RegExp('(不吃|忌|不要|别|免|过敏|受不了|讨厌|不爱)[^，。、]{0,4}'+w);
+        if (re.test(t)) set.add(w);
+      });
+    });
+    return [...set];
+  }
+
+  // ---------- AI 润色（可选） ----------
+  function isLocalApi(url){ return /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(url||''); }
+
+  async function aiPolish(candidates, cfg, api){
+    const local = isLocalApi(api.url);
+    if (!api.url || (!local && !api.key)) return null;
+    const brief = candidates.map(c=>({
+      name:c.name, score:c.score, reasons:c.reasons, warns:c.warns
+    }));
+    const prompt = `你是"选择困难症"的餐饮决策顾问。下面是全部候选和背景信息。你必须且只能选出唯一一个最佳餐饮目标，不许罗列多个选项，不许模棱两可。
+请严格按以下两行格式输出，不要输出其它内容：
+最终选择：<候选的原始名字>
+理由：<用一段简短中文说明为什么是它，并点出它如何契合黄历/天气/心情/多人喜好/预算/距离，顺带提醒一个注意点。150字内>
+
+背景信息：
+日期黄历：${cfg.huangli.gz}（${cfg.huangli.level}，宜${cfg.huangli.yi.join('、')}，忌${cfg.huangli.ji.join('、')}，冲${cfg.huangli.chong}）
+天气：${cfg.weather}${cfg.weatherExtra?'('+cfg.weatherExtra+')':''}
+心情：${cfg.mood}${cfg.moodExtra?'('+cfg.moodExtra+')':''}
+场合：${cfg.occasion}
+预算：${cfg.budget||'不限'}；距离：${cfg.distance||'不限'}
+多人喜好：${cfg.people.map(p=>p.text).join('；')||'无'}
+全部候选及规则评分（score越高越优，供参考，你可综合判断后做最终决定）：${JSON.stringify(brief)}`;
+    const headers = {'Content-Type':'application/json'};
+    if (!local && api.key) headers['Authorization'] = 'Bearer '+api.key;
+    try{
+      const resp = await fetch(api.url, {
+        method:'POST',
+        headers,
+        body: JSON.stringify({ model: api.model||'deepseek-chat', messages:[{role:'user',content:prompt}], temperature:0.7, max_tokens:400 })
+      });
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      return (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || null;
+    }catch(e){ return null; }
+  }
+
+  // ---------- 渲染 ----------
+  function renderHuangli(){
+    const date = $('date').value || todayStr();
+    const hl = getHuangli(date);
+    $('huangliBox').innerHTML = `<b>${date} · ${hl.gz}日（${hl.sx}）</b> ｜ <span style="color:var(--gold)">${hl.level}</span> ｜ 宜：${hl.yi.join('、')} ｜ 忌：${hl.ji.join('、')} ｜ 冲${hl.chong}`;
+    return hl;
+  }
+
+  function renderResults(cands, aiText){
+    const box = $('resultList'); box.innerHTML='';
+    if (!cands.length){ box.innerHTML='<div class="empty">没有可推荐的候选，请先填写名单</div>'; return; }
+    cands.forEach((c,i)=>{
+      const div = document.createElement('div');
+      div.className = 'result-item'+(i===0?' top':'');
+      const stars = '★'.repeat(Math.max(1,Math.round(c.score/20)))+'☆'.repeat(5-Math.max(1,Math.round(c.score/20)));
+      div.innerHTML = `
+        <div class="head">
+          <div class="name">${i===0?'👑 ':''}${escapeHtml(c.name)}</div>
+          <div class="score">${c.score} 分 <span class="stars">${stars}</span></div>
+        </div>
+        <div class="reason">${c.reasons.length? c.reasons.map(r=>'<span class="tag">'+escapeHtml(r)+'</span>').join('') : '<span class="tag">中规中矩，没有明显短板</span>'}</div>
+        ${c.warns.length? '<div class="warn">⚠️ '+c.warns.map(escapeHtml).join('；')+'</div>':''}
+        <div class="hint" style="margin-top:6px;">细项：${Object.entries(c.parts).map(([k,v])=>k+' '+(v>=0?'+':'')+v).join('　')}</div>
+      `;
+      box.appendChild(div);
+    });
+    const ai = $('aiSummary');
+    ai.innerHTML = '';
+    if (aiText){
+      let picked = '', why = '';
+      const p1 = aiText.match(/最终选择[：:]\s*(.+)/);
+      const p2 = aiText.match(/理由[：:]\s*([\s\S]+)/);
+      if (p1) picked = p1[1].trim().split('\n')[0];
+      if (p2) why = p2[1].trim();
+      if (!picked) { // 兜底：若 AI 没按格式，把首行当决定
+        picked = aiText.trim().split('\n')[0].slice(0,30); why = aiText.trim();
+      }
+      ai.innerHTML = `<div class="ai-verdict">
+        <div class="decide">🤖 AI 最终拍板</div>
+        <div class="picked">🍽️ ${escapeHtml(picked)}</div>
+        <div class="why">${escapeHtml(why)}</div>
+      </div>`;
+    }
+    $('resultCard').classList.remove('hidden');
+  }
+
+  function escapeHtml(s){ return String(s).replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+  // ---------- 历史 ----------
+  const HS_KEY = 'meal_picker_history';
+  function loadHistory(){
+    try { return JSON.parse(localStorage.getItem(HS_KEY))||[]; } catch(e){ return []; }
+  }
+  function saveHistory(rec){
+    const h = loadHistory(); h.unshift(rec); localStorage.setItem(HS_KEY, JSON.stringify(h.slice(0,10)));
+    renderHistory();
+  }
+  function renderHistory(){
+    const h = loadHistory(); const box=$('history'); box.innerHTML='';
+    if (!h.length){ box.innerHTML='<div class="empty">还没有记录，先选一次吧～</div>'; return; }
+    h.forEach((rec,i)=>{
+      const d=document.createElement('div');
+      d.className='result-item';
+      d.innerHTML=`<div class="head"><div class="name">${i+1}. ${escapeHtml(rec.pick)}</div><div class="score">${rec.score} 分</div></div>
+        <div class="hint">${escapeHtml(rec.date)} · ${escapeHtml(rec.weather)} · ${escapeHtml(rec.mood)} · ${escapeHtml(rec.count)}个候选</div>`;
+      box.appendChild(d);
+    });
+  }
+
+  // ---------- 主流程 ----------
+  async function run(){
+    const listRaw = $('list').value.trim();
+    if (!listRaw){ toast('请先填写候选名单'); return; }
+    const cands = listRaw.split(/\n+/).map(parseCandidate).filter(Boolean);
+    if (!cands.length){ toast('名单解析失败，请每行写一个候选'); return; }
+    const peopleRaw = $('people').value.trim();
+    const people = peopleRaw ? peopleRaw.split(/\n+/).map(l=>({text:l.trim()})).filter(p=>p.text) : [];
+    const date = $('date').value || todayStr();
+    const cfg = {
+      date,
+      weather: $('weather').value, weatherExtra: $('weatherExtra').value.trim(),
+      mood: $('mood').value, moodExtra: $('moodExtra').value.trim(),
+      occasion: $('occasion').value,
+      budget: $('budget').value, distance: $('distance').value,
+      huangli: getHuangli(date),
+      people
+    };
+    $('runBtn').disabled=true; $('runBtn').textContent='⏳ 正在计算…';
+    const scored = scoreAll(cands, cfg);
+    const api = { url:$('apiUrl').value.trim(), key:$('apiKey').value.trim(), model:$('apiModel').value.trim() };
+    saveApiConfig(api);
+    let aiText = null;
+    if (api.url && (isLocalApi(api.url) || api.key)) aiText = await aiPolish(scored, cfg, api);
+    renderResults(scored, aiText);
+    const top = scored[0];
+    saveHistory({ pick:top.name, score:top.score, date, weather:cfg.weather, mood:cfg.mood, count:cands.length });
+    $('runBtn').disabled=false; $('runBtn').textContent='🎯 帮我选！';
+    toast('已选出：'+top.name);
+  }
+
+  // ---------- API 配置存取 ----------
+  const API_KEY = 'meal_picker_api';
+  function saveApiConfig(api){
+    try { localStorage.setItem(API_KEY, JSON.stringify(api)); } catch(e){}
+  }
+  function loadApiConfig(){
+    try {
+      const a = JSON.parse(localStorage.getItem(API_KEY)) || {};
+      if (a.url) $('apiUrl').value = a.url;
+      if (a.key) $('apiKey').value = a.key;
+      if (a.model) $('apiModel').value = a.model;
+    } catch(e){}
+  }
+
+  async function testApi(){
+    const api = { url:$('apiUrl').value.trim(), key:$('apiKey').value.trim(), model:$('apiModel').value.trim() };
+    const st = $('apiTestStatus');
+    const local = isLocalApi(api.url);
+    if (!api.url || (!local && !api.key)){ st.textContent='请先填接口地址'+(local?'':'(和 Key)'); st.style.color='#b35a3f'; return; }
+    saveApiConfig(api);
+    st.textContent='测试中…'; st.style.color='var(--sub)';
+    const headers = {'Content-Type':'application/json'};
+    if (!local && api.key) headers['Authorization'] = 'Bearer '+api.key;
+    try{
+      const resp = await fetch(api.url, {
+        method:'POST',
+        headers,
+        body: JSON.stringify({ model:api.model||'deepseek-chat', messages:[{role:'user',content:'回复“OK”两个字即可'}], max_tokens:10 })
+      });
+      if (resp.ok){
+        const data = await resp.json();
+        const txt = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        st.textContent='✅ 连接成功'+(txt?'（'+txt.trim().slice(0,20)+'）':''); st.style.color='var(--accent2)';
+      } else {
+        const t = await resp.text();
+        st.textContent='❌ 失败 '+resp.status+': '+t.slice(0,80); st.style.color='#b35a3f';
+      }
+    }catch(e){
+      st.textContent='❌ 请求失败：'+e.message+'（可能是跨域或网络问题）'; st.style.color='#b35a3f';
+    }
+  }
+
+  // ---------- 初始化 ----------
+  $('date').value = todayStr();
+  $('date').addEventListener('change', renderHuangli);
+  $('runBtn').addEventListener('click', run);
+  $('againBtn').addEventListener('click', run);
+  $('clearHistoryBtn').addEventListener('click', ()=>{ localStorage.removeItem(HS_KEY); renderHistory(); toast('历史已清空'); });
+  $('apiUrl').addEventListener('change', ()=>saveApiConfig({url:$('apiUrl').value.trim(),key:$('apiKey').value.trim(),model:$('apiModel').value.trim()}));
+  $('apiModel').addEventListener('change', ()=>saveApiConfig({url:$('apiUrl').value.trim(),key:$('apiKey').value.trim(),model:$('apiModel').value.trim()}));
+  $('apiKey').addEventListener('change', ()=>saveApiConfig({url:$('apiUrl').value.trim(),key:$('apiKey').value.trim(),model:$('apiModel').value.trim()}));
+  $('toggleKeyBtn').addEventListener('click', ()=>{
+    const k=$('apiKey');
+    if (k.type==='password'){ k.type='text'; $('toggleKeyBtn').textContent='🙈 隐藏'; }
+    else { k.type='password'; $('toggleKeyBtn').textContent='👁 显示'; }
+  });
+  $('testApiBtn').addEventListener('click', testApi);
+  loadApiConfig();
+  renderHuangli();
+  renderHistory();
+})();
+</script>
+</body>
+</html>
